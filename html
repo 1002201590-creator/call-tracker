@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מערכת תיעוד ומעקב קשר עם הילדים</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700;800&display=swap');
+        body {
+            font-family: 'Assistant', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen pb-12">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-teal-600 to-cyan-700 text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8 flex justify-between items-center">
+            <div class="flex items-center space-x-3 space-x-reverse">
+                <div class="p-2.5 bg-white/10 rounded-xl">
+                    <i data-lucide="phone-call" class="h-6 w-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight sm:text-2xl">יומן קשר ילדים</h1>
+                    <p class="text-xs text-teal-100">תיעוד ומעקב שיחות והודעות בזמן אמת</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2 space-x-reverse">
+                <button onclick="exportToExcel()" class="bg-white text-teal-700 hover:bg-teal-50 transition font-bold py-2 px-4 rounded-lg text-sm flex items-center shadow-sm">
+                    <i data-lucide="file-spreadsheet" class="h-4 w-4 ml-2"></i>
+                    ייצוא לאקסל (CSV)
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+        
+        <!-- Dashboard Counters -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-slate-500 font-medium">סך הכל תיעודים</p>
+                    <h3 id="stat-total" class="text-2xl font-bold text-slate-800 mt-1">0</h3>
+                </div>
+                <div class="p-3 bg-blue-50 text-blue-600 rounded-xl">
+                    <i data-lucide="list" class="h-6 w-6"></i>
+                </div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-slate-500 font-medium">שיחות שנענו</p>
+                    <h3 id="stat-answered" class="text-2xl font-bold text-emerald-600 mt-1">0</h3>
+                </div>
+                <div class="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
+                    <i data-lucide="phone-incoming" class="h-6 w-6"></i>
+                </div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-slate-500 font-medium">שיחות שלא נענו</p>
+                    <h3 id="stat-missed" class="text-2xl font-bold text-rose-600 mt-1">0</h3>
+                </div>
+                <div class="p-3 bg-rose-50 text-rose-600 rounded-xl">
+                    <i data-lucide="phone-off" class="h-6 w-6"></i>
+                </div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-slate-500 font-medium">שיחות מוקלטות</p>
+                    <h3 id="stat-recorded" class="text-2xl font-bold text-amber-600 mt-1">0</h3>
+                </div>
+                <div class="p-3 bg-amber-50 text-amber-600 rounded-xl">
+                    <i data-lucide="mic" class="h-6 w-6"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Left Column: Add / Edit Form -->
+            <div class="lg:col-span-1">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sticky top-24">
+                    <div class="flex items-center justify-between pb-4 mb-6 border-b border-slate-100">
+                        <h2 id="form-title" class="text-lg font-bold text-slate-900 flex items-center">
+                            <i data-lucide="plus-circle" class="h-5 w-5 ml-2 text-teal-600"></i>
+                            תיעוד אירוע חדש
+                        </h2>
+                        <button id="cancel-edit-btn" onclick="resetForm()" class="hidden text-xs text-rose-600 hover:underline font-bold">
+                            ביטול עריכה
+                        </button>
+                    </div>
+
+                    <form id="call-form" onsubmit="saveEntry(event)" class="space-y-4">
+                        <input type="hidden" id="entry-id">
+                        
+                        <!-- Date & Time -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">תאריך ושעה</label>
+                            <div class="flex space-x-2 space-x-reverse">
+                                <input type="datetime-local" id="field-datetime" required class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm">
+                                <button type="button" onclick="setCurrentDateTime()" class="px-3 py-2 bg-slate-100 text-slate-600 hover:bg-slate-200 rounded-lg text-xs font-bold whitespace-nowrap">
+                                    עכשיו
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Where are the kids? -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">אצל מי הילדים שהו?</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <label class="border border-slate-200 rounded-lg p-2 flex items-center justify-center text-sm cursor-pointer hover:bg-slate-50 text-center select-none" id="label-custody-me">
+                                    <input type="radio" name="custody" value="אמא" required class="hidden" onclick="updateRadioHighlight('custody')">
+                                    אמא (אצלי)
+                                </label>
+                                <label class="border border-slate-200 rounded-lg p-2 flex items-center justify-center text-sm cursor-pointer hover:bg-slate-50 text-center select-none" id="label-custody-ex">
+                                    <input type="radio" name="custody" value="אבא" class="hidden" onclick="updateRadioHighlight('custody')">
+                                    אבא
+                                </label>
+                                <label class="border border-slate-200 rounded-lg p-2 flex items-center justify-center text-sm cursor-pointer hover:bg-slate-50 text-center select-none" id="label-custody-other">
+                                    <input type="radio" name="custody" value="אחר" class="hidden" onclick="updateRadioHighlight('custody')">
+                                    מסגרת/אחר
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Who initiated? -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">ביוזמת מי הפנייה?</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <label class="border border-slate-200 rounded-lg p-2 flex items-center justify-center text-sm cursor-pointer hover:bg-slate-50 text-center select-none" id="label-initiator-me">
+                                    <input type="radio" name="initiator" value="אמא" required class="hidden" onclick="updateRadioHighlight('initiator')">
+                                    אמא (אני)
+                                </label>
+                                <label class="border border-slate-200 rounded-lg p-2 flex items-center justify-center text-sm cursor-pointer hover:bg-slate-50 text-center select-none" id="label-initiator-ex">
+                                    <input type="radio" name="initiator" value="אבא" class="hidden" onclick="updateRadioHighlight('initiator')">
+                                    אבא
+                                </label>
+                                <label class="border border-slate-200 rounded-lg p-2 flex items-center justify-center text-sm cursor-pointer hover:bg-slate-50 text-center select-none" id="label-initiator-kids">
+                                    <input type="radio" name="initiator" value="הילדים" class="hidden" onclick="updateRadioHighlight('initiator')">
+                                    הילדים
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Was a message sent first? -->
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm font-semibold text-slate-700">נשלחה הודעת תיאום מראש?</span>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="field-msg-sent" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:-translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:right-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-600"></div>
+                                </label>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-1">האם ההורה היוזם שלח הודעת טקסט/וואטסאפ לפני הניסיון להתקשר?</p>
+                        </div>
+
+                        <!-- Did the call actually happen? -->
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-sm font-semibold text-slate-700">האם התקיימה שיחה בפועל?</span>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="field-call-happened" onchange="toggleCallDetails(this.checked)" class="sr-only peer" checked>
+                                    <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:-translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:right-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-600"></div>
+                                </label>
+                            </div>
+
+                            <!-- Conditional Fields if call happened -->
+                            <div id="conditional-call-details" class="space-y-3 mt-3 pt-3 border-t border-slate-200">
+                                
+                                <!-- Was it answered? -->
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-semibold text-slate-600">האם השיחה נענתה?</span>
+                                    <div class="flex space-x-2 space-x-reverse">
+                                        <button type="button" id="btn-answered-yes" onclick="setAnswered(true)" class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-md text-xs font-bold border border-emerald-300">כן</button>
+                                        <button type="button" id="btn-answered-no" onclick="setAnswered(false)" class="px-3 py-1 bg-slate-100 text-slate-600 rounded-md text-xs font-bold border border-slate-200">לא</button>
+                                    </div>
+                                    <input type="hidden" id="field-answered" value="true">
+                                </div>
+
+                                <!-- Through Kids personal phones? -->
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-semibold text-slate-600">השיחה דרך הנייד האישי של הילד?</span>
+                                    <label class="relative inline-flex items-center cursor-pointer">
+                                        <input type="checkbox" id="field-thru-kids" class="sr-only peer">
+                                        <div class="w-9 h-5 bg-slate-200 rounded-full peer peer-checked:after:-translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:right-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-600"></div>
+                                    </label>
+                                </div>
+
+                                <!-- Is it recorded? -->
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-semibold text-slate-600">האם השיחה הוקלטה?</span>
+                                    <label class="relative inline-flex items-center cursor-pointer">
+                                        <input type="checkbox" id="field-recorded" class="sr-only peer">
+                                        <div class="w-9 h-5 bg-slate-200 rounded-full peer peer-checked:after:-translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:right-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-600"></div>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Notes / Free text -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">הערות ופירוט חופשי</label>
+                            <textarea id="field-notes" rows="3" placeholder="למשל: 'הילד בכה', 'התנתקה השיחה אחרי דקה', 'הסכים לדבר רק על שיעורי הבית'..." class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"></textarea>
+                        </div>
+
+                        <!-- Form Actions -->
+                        <button type="submit" class="w-full bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-md transition duration-200 flex items-center justify-center">
+                            <i data-lucide="save" class="h-5 w-5 ml-2"></i>
+                            <span id="submit-btn-text">שמור תיעוד</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right Column: Database Records List -->
+            <div class="lg:col-span-2 space-y-4">
+                
+                <!-- Filters Bar -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col md:flex-row gap-3 justify-between items-center">
+                    <div class="relative w-full md:w-72">
+                        <i data-lucide="search" class="absolute right-3 top-2.5 text-slate-400 h-4.5 w-4.5"></i>
+                        <input type="text" id="search-input" oninput="applyFilters()" placeholder="חיפוש חופשי בהערות..." class="w-full pr-10 pl-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 w-full md:w-auto justify-end">
+                        <select id="filter-initiator" onchange="applyFilters()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none">
+                            <option value="">כל היוזמים</option>
+                            <option value="אמא">יוזמה של אמא</option>
+                            <option value="אבא">יוזמה של אבא</option>
+                            <option value="הילדים">יוזמה של הילדים</option>
+                        </select>
+
+                        <select id="filter-answered" onchange="applyFilters()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none">
+                            <option value="">כל השיחות</option>
+                            <option value="answered">שיחות שנענו</option>
+                            <option value="missed">לא נענו / נדחו</option>
+                            <option value="no-call">לא התקיימה שיחה</option>
+                        </select>
+
+                        <button onclick="clearFilters()" class="px-3 py-2 hover:bg-slate-100 text-slate-500 rounded-lg text-xs font-semibold">
+                            נקה מסננים
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Main Records Feed -->
+                <div id="empty-state" class="hidden bg-white rounded-2xl p-12 text-center border border-dashed border-slate-300">
+                    <div class="bg-slate-50 p-4 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-4">
+                        <i data-lucide="phone-off" class="h-8 w-8 text-slate-400"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-700">אין עדיין תיעודים</h3>
+                    <p class="text-sm text-slate-500 mt-1 max-w-sm mx-auto">כאן יופיעו כל השיחות והתיעודים שתכניסי. השתמשי בטופס הצידי כדי ליצור את התיעוד הראשון שלך.</p>
+                </div>
+
+                <div id="records-container" class="space-y-4">
+                    <!-- Dynamic call records will go here -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Success Modal Alert -->
+    <div id="custom-toast" class="fixed bottom-5 right-5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center space-x-3 space-x-reverse transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+        <div class="p-1 bg-emerald-500 text-white rounded-full" id="toast-icon-container">
+            <i data-lucide="check" class="h-4 w-4"></i>
+        </div>
+        <p id="toast-message" class="text-sm font-semibold"></p>
+    </div>
+
+    <!-- Confirm Delete Modal -->
+    <div id="delete-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 mx-4 shadow-2xl border border-slate-100 transform scale-95 transition-all">
+            <h3 class="text-lg font-bold text-slate-900">האם את בטוחה שברצונך למחוק?</h3>
+            <p class="text-sm text-slate-500 mt-2">פעולה זו תמחק את הרשומה לצמיתות ולא ניתן יהיה לשחזר אותה לאחר מכן.</p>
+            <div class="flex space-x-2 space-x-reverse mt-6 justify-end">
+                <button onclick="closeDeleteModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold">ביטול</button>
+                <button id="confirm-delete-btn" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-sm font-semibold">מחק רשומה</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Default In-Memory State
+        let dbEntries = [];
+        let recordToDeleteId = null;
+
+        // On Load initialization
+        window.onload = function() {
+            lucide.createIcons();
+            setCurrentDateTime();
+            
+            // Load from LocalStorage if exists
+            const savedData = localStorage.getItem('family_call_logs');
+            if (savedData) {
+                try {
+                    dbEntries = JSON.parse(savedData);
+                } catch(e) {
+                    dbEntries = getMockEntries();
+                }
+            } else {
+                dbEntries = getMockEntries(); // Pre-populate with beautiful placeholder samples to start
+            }
+
+            renderRecords();
+            updateStats();
+        };
+
+        // Mock Initial Data for easy testing and beautiful appearance on start
+        function getMockEntries() {
+            return [
+                {
+                    id: "1",
+                    datetime: "2026-05-16T19:30",
+                    custody: "אמא",
+                    initiator: "אבא",
+                    msgSent: true,
+                    callHappened: true,
+                    answered: true,
+                    thruKids: false,
+                    recorded: true,
+                    notes: "שיחת ערב רגילה. אבא התקשר לילדים. שוחחו כ-10 דקות בעיקר על משחק כדורגל. השיחה הוקלטה במכשיר שלי כיוון שהוא דיבר ברמקול לידי."
+                },
+                {
+                    id: "2",
+                    datetime: "2026-05-15T15:00",
+                    custody: "אבא",
+                    initiator: "אמא",
+                    msgSent: true,
+                    callHappened: true,
+                    answered: false,
+                    thruKids: true,
+                    recorded: false,
+                    notes: "ניסיתי להתקשר לנייד של הילד הגדול כשהם שהו אצל אבא. השיחה נדחתה. לא נשלחה הודעה בחזרה ולא חזרו אליי למרות שהיה סיכום שנדבר בשלוש."
+                },
+                {
+                    id: "3",
+                    datetime: "2026-05-14T18:15",
+                    custody: "אמא",
+                    initiator: "הילדים",
+                    msgSent: false,
+                    callHappened: true,
+                    answered: true,
+                    thruKids: true,
+                    recorded: false,
+                    notes: "הילדים התקשרו מיוזמתם לאבא לספר לו על הציון שקיבלו בבית הספר. השיחה הייתה קצרה, נמשכה פחות מ-2 דקות."
+                }
+            ];
+        }
+
+        // Set Current Date and Time to Input Field
+        function setCurrentDateTime() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            
+            document.getElementById('field-datetime').value = `${year}-${month}-${day}T${hours}:${minutes}`;
+        }
+
+        // Highlight selected custom styled Radio options
+        function updateRadioHighlight(groupName) {
+            const options = document.getElementsByName(groupName);
+            options.forEach(opt => {
+                const label = document.getElementById(`label-${groupName}-${opt.value === 'אמא' ? 'me' : opt.value === 'אבא' ? 'ex' : opt.value === 'הילדים' ? 'kids' : 'other'}`);
+                if (label) {
+                    if (opt.checked) {
+                        label.classList.remove('border-slate-200', 'bg-white');
+                        label.classList.add('border-teal-500', 'bg-teal-50', 'text-teal-900', 'font-bold');
+                    } else {
+                        label.classList.add('border-slate-200', 'bg-white');
+                        label.classList.remove('border-teal-500', 'bg-teal-50', 'text-teal-900', 'font-bold');
+                    }
+                }
+            });
+        }
+
+        // Handle toggling of Call Happened conditional fields
+        function toggleCallDetails(happened) {
+            const container = document.getElementById('conditional-call-details');
+            if (happened) {
+                container.classList.remove('hidden');
+            } else {
+                container.classList.add('hidden');
+            }
+        }
+
+        // Custom button answered handler
+        function setAnswered(status) {
+            const yesBtn = document.getElementById('btn-answered-yes');
+            const noBtn = document.getElementById('btn-answered-no');
+            const hiddenInput = document.getElementById('field-answered');
+
+            hiddenInput.value = status;
+
+            if (status) {
+                yesBtn.className = "px-3 py-1 bg-emerald-100 text-emerald-800 rounded-md text-xs font-bold border border-emerald-300";
+                noBtn.className = "px-3 py-1 bg-slate-100 text-slate-600 rounded-md text-xs font-bold border border-slate-200";
+            } else {
+                yesBtn.className = "px-3 py-1 bg-slate-100 text-slate-600 rounded-md text-xs font-bold border border-slate-200";
+                noBtn.className = "px-3 py-1 bg-rose-100 text-rose-800 rounded-md text-xs font-bold border border-rose-300";
+            }
+        }
+
+        // Save entry (Insert or Update)
+        function saveEntry(e) {
+            e.preventDefault();
+
+            const entryId = document.getElementById('entry-id').value;
+            const datetime = document.getElementById('field-datetime').value;
+            const notes = document.getElementById('field-notes').value;
+            
+            // Get selected custody
+            let custody = '';
+            const custodyOpts = document.getElementsByName('custody');
+            for(let opt of custodyOpts) {
+                if(opt.checked) custody = opt.value;
+            }
+
+            // Get selected initiator
+            let initiator = '';
+            const initiatorOpts = document.getElementsByName('initiator');
+            for(let opt of initiatorOpts) {
+                if(opt.checked) initiator = opt.value;
+            }
+
+            const msgSent = document.getElementById('field-msg-sent').checked;
+            const callHappened = document.getElementById('field-call-happened').checked;
+            
+            let answered = false;
+            let thruKids = false;
+            let recorded = false;
+
+            if (callHappened) {
+                answered = document.getElementById('field-answered').value === "true";
+                thruKids = document.getElementById('field-thru-kids').checked;
+                recorded = document.getElementById('field-recorded').checked;
+            }
+
+            const entryData = {
+                id: entryId || Date.now().toString(),
+                datetime,
+                custody,
+                initiator,
+                msgSent,
+                callHappened,
+                answered: callHappened ? answered : null,
+                thruKids: callHappened ? thruKids : null,
+                recorded: callHappened ? recorded : null,
+                notes
+            };
+
+            if (entryId) {
+                // Update existing
+                const index = dbEntries.findIndex(item => item.id === entryId);
+                if (index !== -1) dbEntries[index] = entryData;
+                showToast("הרשומה עודכנה בהצלחה!");
+            } else {
+                // Insert new
+                dbEntries.unshift(entryData);
+                showToast("תיעוד שיחה חדש נשמר בהצלחה!");
+            }
+
+            // Save to localStorage
+            localStorage.setItem('family_call_logs', JSON.stringify(dbEntries));
+
+            resetForm();
+            renderRecords();
+            updateStats();
+        }
+
+        // Reset inputs to clean state
+        function resetForm() {
+            document.getElementById('entry-id').value = '';
+            document.getElementById('form-title').innerHTML = `<i data-lucide="plus-circle" class="h-5 w-5 ml-2 text-teal-600"></i> תיעוד אירוע חדש`;
+            document.getElementById('submit-btn-text').innerText = "שמור תיעוד";
+            document.getElementById('cancel-edit-btn').classList.add('hidden');
+
+            setCurrentDateTime();
+            
+            // Reset Radios
+            const radios = ['custody', 'initiator'];
+            radios.forEach(group => {
+                const options = document.getElementsByName(group);
+                options.forEach(opt => opt.checked = false);
+                updateRadioHighlight(group);
+            });
+
+            document.getElementById('field-msg-sent').checked = false;
+            document.getElementById('field-call-happened').checked = true;
+            toggleCallDetails(true);
+            setAnswered(true);
+            document.getElementById('field-thru-kids').checked = false;
+            document.getElementById('field-recorded').checked = false;
+            document.getElementById('field-notes').value = '';
+            
+            lucide.createIcons();
+        }
+
+        // Edit Entry
+        function editEntry(id) {
+            const entry = dbEntries.find(item => item.id === id);
+            if (!entry) return;
+
+            document.getElementById('entry-id').value = entry.id;
+            document.getElementById('form-title').innerHTML = `<i data-lucide="edit" class="h-5 w-5 ml-2 text-amber-500"></i> עריכת תיעוד`;
+            document.getElementById('submit-btn-text').innerText = "עדכן שינויים";
+            document.getElementById('cancel-edit-btn').classList.remove('hidden');
+
+            document.getElementById('field-datetime').value = entry.datetime;
+            document.getElementById('field-notes').value = entry.notes;
+
+            // Set custody radio
+            const custodyOpts = document.getElementsByName('custody');
+            custodyOpts.forEach(opt => {
+                if (opt.value === entry.custody) opt.checked = true;
+            });
+            updateRadioHighlight('custody');
+
+            // Set initiator radio
+            const initiatorOpts = document.getElementsByName('initiator');
+            initiatorOpts.forEach(opt => {
+                if (opt.value === entry.initiator) opt.checked = true;
+            });
+            updateRadioHighlight('initiator');
+
+            document.getElementById('field-msg-sent').checked = entry.msgSent;
+            document.getElementById('field-call-happened').checked = entry.callHappened;
+            toggleCallDetails(entry.callHappened);
+
+            if (entry.callHappened) {
+                setAnswered(entry.answered);
+                document.getElementById('field-thru-kids').checked = entry.thruKids;
+                document.getElementById('field-recorded').checked = entry.recorded;
+            }
+
+            // Scroll form into view for mobile devices
+            document.getElementById('call-form').scrollIntoView({ behavior: 'smooth' });
+            lucide.createIcons();
+        }
+
+        // Confirm Delete Modal actions
+        function triggerDelete(id) {
+            recordToDeleteId = id;
+            document.getElementById('delete-modal').classList.remove('hidden');
+            
+            document.getElementById('confirm-delete-btn').onclick = function() {
+                dbEntries = dbEntries.filter(item => item.id !== recordToDeleteId);
+                localStorage.setItem('family_call_logs', JSON.stringify(dbEntries));
+                closeDeleteModal();
+                renderRecords();
+                updateStats();
+                showToast("הרשומה נמחקה בהצלחה", "rose");
+            };
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('delete-modal').classList.add('hidden');
+            recordToDeleteId = null;
+        }
+
+        // Render records visually
+        function renderRecords(filteredList = null) {
+            const listToRender = filteredList || dbEntries;
+            const container = document.getElementById('records-container');
+            const emptyState = document.getElementById('empty-state');
+
+            if (listToRender.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            let html = '';
+
+            listToRender.forEach(entry => {
+                const formattedDate = formatDateHe(entry.datetime);
+                
+                // Color badges depending on states
+                let answerBadge = '';
+                let statusColor = 'border-slate-200';
+
+                if (entry.callHappened) {
+                    if (entry.answered) {
+                        answerBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-100"><i data-lucide="phone-incoming" class="w-3 h-3 ml-1"></i>שיחה נענתה</span>`;
+                        statusColor = 'border-emerald-300 shadow-sm';
+                    } else {
+                        answerBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-100"><i data-lucide="phone-off" class="w-3 h-3 ml-1"></i>ללא מענה</span>`;
+                        statusColor = 'border-rose-300 shadow-sm';
+                    }
+                } else {
+                    answerBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">לא נעשתה שיחה</span>`;
+                }
+
+                const custodyBadge = `<span class="text-xs bg-indigo-50 text-indigo-700 px-2 py-1 rounded-md font-semibold border border-indigo-100">ילדים אצל: ${entry.custody}</span>`;
+                const initiatorBadge = `<span class="text-xs bg-cyan-50 text-cyan-700 px-2 py-1 rounded-md font-semibold border border-cyan-100">יוזם: ${entry.initiator}</span>`;
+                const msgBadge = entry.msgSent ? `<span class="text-xs bg-purple-50 text-purple-700 px-2 py-1 rounded-md font-semibold border border-purple-100 flex items-center"><i data-lucide="mail-check" class="w-3 h-3 ml-1"></i>נשלח תיאום</span>` : '';
+                const recordedBadge = entry.recorded ? `<span class="text-xs bg-amber-50 text-amber-700 px-2 py-1 rounded-md font-semibold border border-amber-200 flex items-center animate-pulse"><i data-lucide="mic" class="w-3 h-3 ml-1 text-red-500"></i>מוקלט</span>` : '';
+                const thruKidsBadge = entry.thruKids ? `<span class="text-xs bg-slate-100 text-slate-700 px-2 py-1 rounded-md font-semibold border border-slate-200 flex items-center"><i data-lucide="smartphone" class="w-3 h-3 ml-1"></i>נייד ילדים</span>` : '';
+
+                html += `
+                    <div class="bg-white rounded-2xl p-5 border-r-4 ${statusColor} shadow-sm hover:shadow-md transition-all duration-200 relative group">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                            <!-- Left: Date & Badges -->
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-bold text-slate-800 flex items-center">
+                                    <i data-lucide="calendar" class="w-4 h-4 ml-1.5 text-slate-400"></i>
+                                    ${formattedDate}
+                                </span>
+                                ${answerBadge}
+                            </div>
+                            
+                            <!-- Right: Actions -->
+                            <div class="flex items-center space-x-2 space-x-reverse self-end sm:self-auto">
+                                <button onclick="editEntry('${entry.id}')" class="p-1.5 hover:bg-slate-100 text-slate-500 hover:text-amber-600 rounded-lg transition" title="עריכת תיעוד">
+                                    <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="triggerDelete('${entry.id}')" class="p-1.5 hover:bg-slate-100 text-slate-500 hover:text-rose-600 rounded-lg transition" title="מחיקת תיעוד">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Info Badges Block -->
+                        <div class="flex flex-wrap gap-2 mt-3">
+                            ${custodyBadge}
+                            ${initiatorBadge}
+                            ${msgBadge}
+                            ${recordedBadge}
+                            ${thruKidsBadge}
+                        </div>
+
+                        <!-- Free Text notes -->
+                        ${entry.notes ? `
+                            <div class="mt-4 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                                <p class="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">${entry.notes}</p>
+                            </div>
+                        ` : `
+                            <p class="text-xs text-slate-400 italic mt-3">אין הערות נוספות לרשומה זו.</p>
+                        `}
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        // Apply filters on dataset
+        function applyFilters() {
+            const query = document.getElementById('search-input').value.toLowerCase();
+            const initiator = document.getElementById('filter-initiator').value;
+            const callStatus = document.getElementById('filter-answered').value;
+
+            const filtered = dbEntries.filter(entry => {
+                // Free text search
+                const matchesSearch = !query || (entry.notes && entry.notes.toLowerCase().includes(query));
+                
+                // Initiator Filter
+                const matchesInitiator = !initiator || entry.initiator === initiator;
+
+                // Answer status filter
+                let matchesCallStatus = true;
+                if (callStatus === 'answered') {
+                    matchesCallStatus = entry.callHappened && entry.answered;
+                } else if (callStatus === 'missed') {
+                    matchesCallStatus = entry.callHappened && !entry.answered;
+                } else if (callStatus === 'no-call') {
+                    matchesCallStatus = !entry.callHappened;
+                }
+
+                return matchesSearch && matchesInitiator && matchesCallStatus;
+            });
+
+            renderRecords(filtered);
+        }
+
+        // Clear filter fields
+        function clearFilters() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('filter-initiator').value = '';
+            document.getElementById('filter-answered').value = '';
+            applyFilters();
+        }
+
+        // Update Dashboard Stats Counters
+        function updateStats() {
+            const total = dbEntries.length;
+            const answered = dbEntries.filter(e => e.callHappened && e.answered).length;
+            const missed = dbEntries.filter(e => e.callHappened && !e.answered).length;
+            const recorded = dbEntries.filter(e => e.callHappened && e.recorded).length;
+
+            document.getElementById('stat-total').innerText = total;
+            document.getElementById('stat-answered').innerText = answered;
+            document.getElementById('stat-missed').innerText = missed;
+            document.getElementById('stat-recorded').innerText = recorded;
+        }
+
+        // Clean Date formatting
+        function formatDateHe(datetimeStr) {
+            if (!datetimeStr) return '';
+            const dt = new Date(datetimeStr);
+            const optionsDate = { year: 'numeric', month: '2-digit', day: '2-digit' };
+            const optionsTime = { hour: '2-digit', minute: '2-digit' };
+            return `${dt.toLocaleDateString('he-IL', optionsDate)} בשעה ${dt.toLocaleTimeString('he-IL', optionsTime)}`;
+        }
+
+        // Export data to CSV (Excel compatible)
+        function exportToExcel() {
+            if (dbEntries.length === 0) {
+                showToast("אין נתונים לייצוא עדיין", "rose");
+                return;
+            }
+
+            // Define headers with UTF-8 BOM to guarantee proper Hebrew encoding in Excel
+            let csvContent = "\uFEFF"; 
+            
+            // CSV Headers
+            const headers = [
+                "תאריך ושעה",
+                "אצל מי הילדים שהו",
+                "יוזם השיחה",
+                "נשלחה הודעת תיאום",
+                "התקיימה שיחה",
+                "נענתה",
+                "דרך נייד ילדים",
+                "הוקלטה",
+                "הערות"
+            ];
+            
+            csvContent += headers.map(h => `"${h.replace(/"/g, '""')}"`).join(",") + "\r\n";
+
+            // Loop and map entries
+            dbEntries.forEach(entry => {
+                const row = [
+                    formatDateHe(entry.datetime),
+                    entry.custody,
+                    entry.initiator,
+                    entry.msgSent ? "כן" : "לא",
+                    entry.callHappened ? "כן" : "לא",
+                    entry.callHappened ? (entry.answered ? "כן" : "לא") : "לא רלוונטי",
+                    entry.callHappened ? (entry.thruKids ? "כן" : "לא") : "לא רלוונטי",
+                    entry.callHappened ? (entry.recorded ? "כן" : "לא") : "לא רלוונטי",
+                    entry.notes || ""
+                ];
+
+                csvContent += row.map(cell => {
+                    const str = String(cell);
+                    return `"${str.replace(/"/g, '""')}"`;
+                }).join(",") + "\r\n";
+            });
+
+            // Create hidden download link and trigger click
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            
+            const today = new Date().toISOString().split('T')[0];
+            link.setAttribute("href", url);
+            link.setAttribute("download", `יומן_קשר_ילדים_${today}.csv`);
+            link.style.visibility = 'hidden';
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showToast("קובץ ה-Excel (CSV) הורד בהצלחה!");
+        }
+
+        // Interactive Toast Messages
+        function showToast(message, type = "teal") {
+            const toast = document.getElementById('custom-toast');
+            const toastMsg = document.getElementById('toast-message');
+            const iconContainer = document.getElementById('toast-icon-container');
+
+            toastMsg.innerText = message;
+            
+            if (type === "rose") {
+                iconContainer.className = "p-1 bg-rose-500 text-white rounded-full";
+                iconContainer.innerHTML = `<i data-lucide="alert-triangle" class="h-4 w-4"></i>`;
+            } else {
+                iconContainer.className = "p-1 bg-emerald-500 text-white rounded-full";
+                iconContainer.innerHTML = `<i data-lucide="check" class="h-4 w-4"></i>`;
+            }
+            
+            lucide.createIcons();
+
+            // Slide in animation
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
